@@ -88,6 +88,10 @@ const TAB = {
 const tabIn = k => `<svg viewBox="0 0 56 50" aria-hidden="true">${TAB[k][1]}</svg>${TAB[k][0]}`;
 for (const b of $('tabs').querySelectorAll('[data-t]')) b.innerHTML = tabIn(b.dataset.t); $('readb').innerHTML = tabIn('read');
 function tab(k) { hush(); $('all').hidden = k !== 'all'; $('drawer').hidden = k !== 'drawer'; if (k === 'all') list(); if (k === 'drawer') drawWords(); for (const b of $('tabs').querySelectorAll('[data-t]')) { b.classList.toggle('on', b.dataset.t === k); b.dataset.t === k ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); } }
+const sndFace = () => { $('snd').innerHTML = ic(Sound.on ? '<path d="M4 9v6h4l5 4V5L8 9zM17 9q2 3 0 6M20 6q4 6 0 12"/>' : '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>'); $('snd').setAttribute('aria-pressed', Sound.on); $('snd').style.opacity = Sound.on ? 1 : .6; };
+$('snd').onclick = () => { Sound.toggle(); sndFace(); }; sndFace();
+/* a small tap for plain buttons; the ones with a sound of their own stay out of it */
+document.addEventListener('click', e => { if (e.target.closest('.tabs button, .moods button, .tb button, .cols button, .round:not(#snd), #prog, .one, .grid button, .alt button') && !e.target.closest('#cp, #cn, #vp, #vn, #snap')) Sound.play('tap'); }, true);
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) tab(b.dataset.t); };
 
 /* ---------- home: one big book at a time ---------- */
@@ -109,7 +113,7 @@ function home() {
 const pitch = () => { const [a, b] = $('car').children; return b ? b.offsetLeft - a.offsetLeft : 1; };
 function arrows() { const k = $('car').children.length; at0 = k > 1 ? Math.round($('car').scrollLeft / pitch()) : 0; $('cp').disabled = at0 <= 0; $('cn').disabled = at0 >= k - 1; }
 const slide = d => $('car').children[at0 + d]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
-$('car').onscroll = arrows; $('cp').onclick = () => slide(-1); $('cn').onclick = () => slide(1);
+$('car').onscroll = arrows; $('cp').onclick = () => { slide(-1); Sound.play('page'); }; $('cn').onclick = () => { slide(1); Sound.play('page'); };
 $('car').onclick = e => { const b = e.target.closest('[data-b]'); if (b) show(b.dataset.b); };
 $('prog').onclick = () => loaded && gift(group());
 function list() {
@@ -162,7 +166,7 @@ function show(id) {
 }
 for (const [k, v] of Object.entries({ vx: 'x', rx: 'x', cx: 'x', edx: 'x', vp: 'back', vn: 'fwd', cp: 'back', cn: 'fwd', zo: 'minus', zi: 'plus', zr: 'rot' })) $(k).innerHTML = I[v];
 $('vx').onclick = () => $('view').hidden = true;
-const hop = d => { const b = books[books.findIndex(b => b.id === cur) + d]; if (b) { show(b.id); $('vw').scrollTop = 0; } };
+const hop = d => { const b = books[books.findIndex(b => b.id === cur) + d]; if (b) { Sound.play('page'); show(b.id); $('vw').scrollTop = 0; } };
 $('vp').onclick = () => hop(-1); $('vn').onclick = () => hop(1);
 addEventListener('keydown', e => {
   if (!$('ed').hidden || $('dlg').open) return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -193,7 +197,7 @@ function gift(c) {
   $('par').onclick = () => gate('선물 기록하기', () => {
     ask(`<h2>${c}번째 선물</h2><form><label class="l" for="gw">어떤 선물을 줬나요?</label><input class="field" id="gw" maxlength="60" value="${esc(g?.what)}" placeholder="예: 새 그림책 한 권" required><button class="btn go">선물 줬어요</button></form>${g ? '<button class="btn" id="un">아직 안 준 것으로 되돌리기</button>' : ''}<button class="btn" data-x>닫기</button>`);
     const put = async f => { try { await f(); return true; } catch { ask('<h2>저장하지 못했어요</h2><p>다시 한번 해 주세요.</p><button class="btn" data-x>닫기</button>'); } };
-    dlg.querySelector('form').onsubmit = async e => { e.preventDefault(); const what = $('gw').value.trim(); if (what && await put(() => Store.set('gifts', 'g' + c, { what, date: g?.date || today() }))) { party(); gifts['g' + c] = { what, date: g?.date || today() }; gift(c); } };
+    dlg.querySelector('form').onsubmit = async e => { e.preventDefault(); const what = $('gw').value.trim(); if (what && await put(() => Store.set('gifts', 'g' + c, { what, date: g?.date || today() }))) { party(); Sound.play('gift'); gifts['g' + c] = { what, date: g?.date || today() }; gift(c); } };
     if (g) $('un').onclick = async () => { if (await put(() => Store.del('gifts', 'g' + c))) dlg.close(); };
   });
 }
@@ -271,7 +275,7 @@ async function shoot(f) {
 }
 function click() {
   const v = $('vid'), W = v.videoWidth, H = v.videoHeight; if (!W) return;
-  still = mk(W, H); still.getContext('2d').drawImage(v, 0, 0); $('fr').append(still); v.pause(); frame();
+  Sound.play('shutter'); still = mk(W, H); still.getContext('2d').drawImage(v, 0, 0); $('fr').append(still); v.pause(); frame();
   $('ct').textContent = '잘 나왔나요?';
   $('cf').innerHTML = '<button class="btn" id="re">다시 찍기</button><button class="btn go" id="use">사용하기</button>';
   $('re').onclick = () => shoot(camFor);
@@ -304,6 +308,7 @@ const STEPS = ['제목', '그림', '한마디', '낱말', '모아 보기']; let 
 const did = i => [titled(), D.artB || artDirty, D.mood || (D.noteBy === 'ink' ? hasInk(D.noteInk) : D.note.trim()), words.some(v => v.book === D.id), false][i];
 function chips() { $('steps').innerHTML = STEPS.map((n, i) => `<button data-i="${i}" class="${i === step ? 'on' : did(i) ? 'ok' : ''}" ${i === step ? 'aria-current="step"' : ''}>${n}</button>`).join(''); }
 async function go(i) {
+  if (!busy && i !== step && !$('ed').hidden) Sound.play('page');
   if (busy) return; if (i === 4 && !titled()) { i = 0; oops('책 제목을 써 주세요.'); } else oops();
   await flush(); if (!D) return; step = D.step = i; $('ed').dataset.s = i; chips(); $('edw').scrollTop = 0; document.activeElement?.blur();
   $('back').hidden = !i; $('next').hidden = i === 4; $('save').hidden = i !== 4; $('next').textContent = i === 3 ? '모아 보기' : '다음'; urls.forEach(u => URL.revokeObjectURL(u)); urls = []; $('sum').innerHTML = '';
@@ -318,7 +323,7 @@ $('back').onclick = () => go(step - 1);
 $('next').onclick = () => { if (step === 0 && !titled()) return oops('책 제목을 써 주세요.'); go(step + 1); };
 $('sum').onclick = e => { const g = e.target.closest('[data-go]'); if (g) go(+g.dataset.go); };
 const titled = () => D.titleBy === 'ink' ? hasInk(D.titleInk) : D.title.trim();
-const oops = t => { $('err').hidden = !t; $('err').textContent = t || ''; };
+const oops = t => { if (t) Sound.play('oops'); $('err').hidden = !t; $('err').textContent = t || ''; };
 /* turn canvases into files so an unfinished book survives */
 async function flush() {
   if (covDirty) { covDirty = false; D.coverB = await blobOf(cov, 'image/jpeg', .85); D.cover = ''; }
@@ -442,7 +447,7 @@ const shutIntro = () => $('intro')?.remove();
 const enter = quick => {
   if (entered) return shutIntro(); entered = true;
   if (quick || matchMedia('(prefers-reduced-motion:reduce)').matches) return shutIntro();
-  $('intro').classList.add('open'); setTimeout(shutIntro, 2850);
+  Sound.play('open'); $('intro').classList.add('open'); setTimeout(shutIntro, 2850);
 };
 /* a closed volume built from the same drawing as the open book, so it lands exactly on it */
 function volume() {
@@ -542,7 +547,7 @@ function meaning(list, i, line) {
 }
 async function put(v) {
   $('ws').disabled = true;
-  try { await Store.set('words', 'w' + Date.now(), { ...clean(v), book: D?.id || '', date: today() }); dlg.close(); $('nw').value = $('nw2').value = ''; }
+  try { await Store.set('words', 'w' + Date.now(), { ...clean(v), book: D?.id || '', date: today() }); Sound.play('card'); dlg.close(); $('nw').value = $('nw2').value = ''; }
   catch { ask('<h2>카드에 넣지 못했어요</h2><p>다시 한번 해 주세요.</p><button class="btn" data-x>닫기</button>'); }
 }
 dlg.addEventListener('close', () => { asking?.abort(); hush(); });
@@ -593,7 +598,8 @@ async function save() {
       $('view').hidden = true; tab('home'); scrollTo(0, 0); $('car').scrollLeft = 0;
       const k = (total - 1) % 10, full = loaded && k === 9;
       ask(`<div class="big">${gem(loaded ? k : 0)}</div><h2>보석을 받았어요!</h2><p>${!loaded ? '책이 잘 저장됐어요.' : full ? '보석 10개를 다 모았어요!' : `${total}번째 책이에요. 보석 ${9 - k}개만 더 모으면 엄마한테 선물!`}</p><button class="btn go" ${full ? 'id="gg"' : 'data-x'}>${full ? '선물 상자 열기' : '좋아요'}</button>`);
-      if (full) $('gg').onclick = () => { gift(total / 10); party(); };
+      Sound.play('gem');
+      if (full) $('gg').onclick = () => { gift(total / 10); party(); Sound.play('gift'); };
       party();
     }
   } catch (e) {
